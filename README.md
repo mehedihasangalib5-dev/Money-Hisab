@@ -15,3 +15,6 @@ Test checklist: register, login, logout, reset email, add/edit/delete transactio
 ## Family sharing
 Republish `firestore.rules` after updating (new collections: families, familyMembers, familyTx).
 A family's id is its 8-character invite code; anyone signed in who knows the code can read that one family document so they can join. Test the rules in Firebase console → Firestore → Rules → Playground before going live.
+
+## If you see "permission denied"
+The database rules are missing or outdated. Firebase Console → Firestore Database → Rules → paste `firestore.rules` → Publish → refresh. Money Hisab shows a banner with a link when this happens.
