@@ -4,7 +4,11 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function mine() { return signedIn() && resource.data.userId == request.auth.uid; }
     function minting() { return signedIn() && request.resource.data.userId == request.auth.uid; }
+    function fam(id) { return get(/databases/$(database)/documents/families/$(id)).data; }
+    function inFam(id) { return signedIn() && request.auth.uid in fam(id).members; }
+    function famOwner(id) { return signedIn() && fam(id).ownerId == request.auth.uid; }
 
+    // ----- personal data -----
     match /transactions/{id} {
       allow read, delete: if mine();
       allow create: if minting() && request.resource.data.amount is number && request.resource.data.amount > 0;
@@ -17,5 +21,32 @@ service cloud.firestore {
     }
     match /settings/{uid} { allow read, write: if signedIn() && request.auth.uid == uid; }
     match /users/{uid} { allow read, write: if signedIn() && request.auth.uid == uid; }
+
+    // ----- family (shared household money) -----
+    // The family document id is the invite code. Anyone signed in who knows the code can read that one
+    // document (needed to join); listing is limited to members.
+    match /families/{id} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
+                    && request.resource.data.members == [request.auth.uid];
+      // join (add yourself) or leave (remove yourself); nothing else may change
+      allow update: if signedIn()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+                    && request.resource.data.members.toSet().hasAll(resource.data.members.toSet().difference([request.auth.uid].toSet()))
+                    && request.resource.data.members.toSet().difference(resource.data.members.toSet().union([request.auth.uid].toSet())).size() == 0;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+    match /familyMembers/{id} {
+      allow read: if inFam(resource.data.familyId);
+      allow create, update: if minting() && inFam(request.resource.data.familyId);
+      allow delete: if mine() || famOwner(resource.data.familyId);
+    }
+    match /familyTx/{id} {
+      allow read: if inFam(resource.data.familyId);
+      allow create: if minting() && inFam(request.resource.data.familyId) && request.resource.data.amount is number && request.resource.data.amount > 0;
+      allow update: if mine() && minting() && inFam(resource.data.familyId) && request.resource.data.familyId == resource.data.familyId;
+      allow delete: if inFam(resource.data.familyId) && (mine() || famOwner(resource.data.familyId));
+    }
   }
 }

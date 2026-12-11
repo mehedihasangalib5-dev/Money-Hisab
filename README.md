@@ -11,3 +11,7 @@ No build step. Folder = website.
 
 Collections: transactions, accounts, budgets, goals (each doc has userId), settings/{uid}.
 Test checklist: register, login, logout, reset email, add/edit/delete transaction (account balance must change), budget warning at 80%/100%, goal add/withdraw, transfer, search/filters/pagination, CSV export, dark mode, currency, mobile width 375px, sign in as a second user and confirm you see none of the first user's data.
+
+## Family sharing
+Republish `firestore.rules` after updating (new collections: families, familyMembers, familyTx).
+A family's id is its 8-character invite code; anyone signed in who knows the code can read that one family document so they can join. Test the rules in Firebase console → Firestore → Rules → Playground before going live.
