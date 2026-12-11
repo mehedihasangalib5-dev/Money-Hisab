@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function mine() { return signedIn() && resource.data.userId == request.auth.uid; }
+    function minting() { return signedIn() && request.resource.data.userId == request.auth.uid; }
+
+    match /transactions/{id} {
+      allow read, delete: if mine();
+      allow create: if minting() && request.resource.data.amount is number && request.resource.data.amount > 0;
+      allow update: if mine() && minting() && request.resource.data.amount is number && request.resource.data.amount > 0;
+    }
+    match /{col}/{id} {
+      allow read, delete: if col in ['accounts','budgets','goals'] && mine();
+      allow create: if col in ['accounts','budgets','goals'] && minting();
+      allow update: if col in ['accounts','budgets','goals'] && mine() && minting();
+    }
+    match /settings/{uid} { allow read, write: if signedIn() && request.auth.uid == uid; }
+    match /users/{uid} { allow read, write: if signedIn() && request.auth.uid == uid; }
+  }
+}
