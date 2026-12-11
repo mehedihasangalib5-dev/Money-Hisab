@@ -9,7 +9,7 @@ const fapp = initializeApp(fbConfig), auth = getAuth(fapp), db = getFirestore(fa
 // ---------- helpers ----------
 const $ = (s) => document.querySelector(s), p = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const S = { user: null, tx: [], acc: [], bud: [], goal: [], set: { currency: 'BDT', theme: 'light', notif: { tx: true, bud: true, goal: true, week: true } }, photo: '', family: null, ftx: [], fmem: [], rng: 'month', an: 6, cm: '', cd: '', f: { q: '', type: 'all', cat: '', acc: '', from: '', to: '', sort: 'new', page: 0 } };
+const S = { user: null, tx: [], acc: [], bud: [], goal: [], set: { currency: 'BDT', theme: 'light', notif: { tx: true, bud: true, goal: true, week: true } }, photo: '', perm: { core: 0, fam: 0 }, family: null, ftx: [], fmem: [], rng: 'month', an: 6, cm: '', cd: '', f: { q: '', type: 'all', cat: '', acc: '', from: '', to: '', sort: 'new', page: 0 } };
 const CUR = { BDT: '৳', USD: '$', EUR: '€', GBP: '£' };
 const money = (n) => (n < 0 ? '-' : '') + CUR[S.set.currency] + Math.abs(+n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const EXP = ['Food', 'Transport', 'Education', 'Shopping', 'Bills', 'Entertainment', 'Health', 'Technology', 'Travel', 'Other'];
@@ -19,7 +19,7 @@ const ci = (c) => ic(CI[c] || 'tag', 20);
 const INS = { tip: 'lightbulb', up: 'trending', warn: 'alert', bad: 'octagon', goal: 'target', week: 'calendar' };
 const insRow = (x) => `<div class="ins ${x.k}"><span>${ic(INS[x.k], 18)}</span><p>${esc(x.t)}</p></div>`;
 const ATYPES = ['Cash', 'Bank', 'bKash', 'Nagad', 'Other'], AI = { Cash: 'cash', Bank: 'bank', bKash: 'phone', Nagad: 'phone', Other: 'wallet' }, ai = (t) => ic(AI[t] || 'wallet', 18);
-const ERR = { 'auth/invalid-credential': 'Wrong email or password.', 'auth/invalid-email': 'Enter a valid email address.', 'auth/email-already-in-use': 'An account with this email already exists.', 'auth/weak-password': 'Choose a stronger password.', 'auth/too-many-requests': 'Too many attempts. Try again in a few minutes.', 'auth/network-request-failed': 'No internet connection. Check it and try again.', 'auth/popup-closed-by-user': 'Sign-in was cancelled.', 'auth/requires-recent-login': 'For security, sign out, sign in again, then retry.', 'permission-denied': 'You do not have permission to do that.', unavailable: 'Cannot reach the server. Check your connection.' };
+const ERR = { 'auth/invalid-credential': 'Wrong email or password.', 'auth/invalid-email': 'Enter a valid email address.', 'auth/email-already-in-use': 'An account with this email already exists.', 'auth/weak-password': 'Choose a stronger password.', 'auth/too-many-requests': 'Too many attempts. Try again in a few minutes.', 'auth/network-request-failed': 'No internet connection. Check it and try again.', 'auth/popup-closed-by-user': 'Sign-in was cancelled.', 'auth/requires-recent-login': 'For security, sign out, sign in again, then retry.', 'permission-denied': 'Database rules are not published yet. In Firebase Console open Firestore Database → Rules and publish firestore.rules.', unavailable: 'Cannot reach the server. Check your connection.' };
 const fail = (e) => toast(ERR[e.code] || 'Something went wrong. Please try again.', 1);
 const toast = (m, bad) => { const d = document.createElement('div'); d.className = 'toast' + (bad ? ' bad' : ''); d.innerHTML = ic(bad ? 'x' : 'check', 16) + ' <span></span>'; d.lastChild.textContent = m; $('#toasts').append(d); setTimeout(() => d.remove(), 3200); };
 const sum = (a, f = (x) => x) => a.reduce((t, x) => t + f(x), 0);
@@ -55,7 +55,7 @@ const insights = () => {
 // ---------- charts ----------
 const PAL = ['#498A25', '#10B981', '#F59E0B', '#EF4444', '#3AAF20', '#8B5CF6', '#EC4899', '#14B8A6', '#64748B', '#F97316'];
 const CH = [], Q = [], defer = (f) => Q.push(f);
-const ch = (id, cfg) => { const c = document.getElementById(id); if (c && window.Chart) CH.push(new Chart(c, { ...cfg, options: { responsive: true, maintainAspectRatio: false, ...cfg.options } })); };
+const ch = (id, cfg) => { const c = document.getElementById(id); if (c && window.Chart) CH.push(new Chart(c, { ...cfg, options: { responsive: true, maintainAspectRatio: false, animation: $('#app').classList.contains('enter') ? { duration: 800 } : false, ...cfg.options } })); };
 const donut = (id, o) => ch(id, { type: 'doughnut', data: { labels: Object.keys(o), datasets: [{ data: Object.values(o), backgroundColor: PAL, borderWidth: 0 }] }, options: { cutout: '68%', plugins: { legend: { position: 'right' } } } });
 
 // ---------- views ----------
@@ -75,8 +75,8 @@ const dash = () => {
   defer(() => donut('c1', catT('expense', r)));
   const ins = insights(), recent = [...S.tx].sort(byDate).slice(0, 5);
   return `${!S.acc.length ? `<div class="card">${empty('Add an account to start managing your money.', 'Accounts hold your balance. Add Cash, Bank, bKash or Nagad.', '<button class="btn" data-act="newAcc">Add account</button>')}</div>` : ''}
-  <div class="hero-card"><small>Total balance</small><h2>${money(bal)}</h2>${delta(pct(i - e, pi - pe)).replace('vs last month', 'net cash flow vs last month')}</div><div class="qa"><button class="btn s" data-act="addI">${ic('down', 16)} Income</button><button class="btn s g" data-act="addE">${ic('up', 16)} Expense</button><button class="btn s g" data-act="xfer">${ic('repeat', 16)} Transfer</button></div><div class="more only-m">${[['income', 'Income', 'down'], ['expenses', 'Expenses', 'up'], ['budgets', 'Budgets', 'target'], ['goals', 'Goals', 'flag'], ['accounts', 'Accounts', 'wallet'], ['calendar', 'Calendar', 'calendar'], ['family', 'Family', 'users'], ['settings', 'Settings', 'sliders']].map(([k, l, i]) => `<a href="#/${k}">${ic(i, 22)}<span>${l}</span></a>`).join('')}</div>
-  <div class="g3" style="margin-bottom:16px">${[['Income', i, delta(pct(i, pi)), 'up'], ['Expense', e, delta(pct(e, pe), 1), 'dn'], ['Savings', i - e, i ? `<small>${Math.round(((i - e) / i) * 100)}% savings rate</small>` : '', '']].map(([l, v, d, c]) => `<div class="card stat" style="margin:0"><small>${l} · this month</small><b class="${c}">${money(v)}</b>${d}</div>`).join('')}</div>
+  <div class="hero-card"><small>Total balance</small><h2 data-n="${bal}">${money(bal)}</h2>${delta(pct(i - e, pi - pe)).replace('vs last month', 'net cash flow vs last month')}</div><div class="qa"><button class="btn s" data-act="addI">${ic('down', 16)} Income</button><button class="btn s g" data-act="addE">${ic('up', 16)} Expense</button><button class="btn s g" data-act="xfer">${ic('repeat', 16)} Transfer</button></div><div class="more only-m">${[['income', 'Income', 'down'], ['expenses', 'Expenses', 'up'], ['budgets', 'Budgets', 'target'], ['goals', 'Goals', 'flag'], ['accounts', 'Accounts', 'wallet'], ['calendar', 'Calendar', 'calendar'], ['family', 'Family', 'users'], ['settings', 'Settings', 'sliders']].map(([k, l, i]) => `<a href="#/${k}">${ic(i, 22)}<span>${l}</span></a>`).join('')}</div>
+  <div class="g3" style="margin-bottom:16px">${[['Income', i, delta(pct(i, pi)), 'up'], ['Expense', e, delta(pct(e, pe), 1), 'dn'], ['Savings', i - e, i ? `<small>${Math.round(((i - e) / i) * 100)}% savings rate</small>` : '', '']].map(([l, v, d, c]) => `<div class="card stat" style="margin:0"><div class="sh"><span class="ci ${c}">${ic(l === 'Income' ? 'down' : l === 'Expense' ? 'up' : 'wallet', 18)}</span><small>${l} · this month</small></div><b class="${c}">${money(v)}</b>${d}</div>`).join('')}</div>
   <div class="g2"><div class="card"><div class="rw"><h3>Spending overview</h3><select data-s="rng" aria-label="Date range" style="width:auto;margin:0">${opts([['today', 'Today'], ['7d', '7 Days'], ['month', 'This Month'], ['last', 'Last Month'], ['year', 'This Year']], S.rng)}</select></div>${Object.keys(catT('expense', r)).length ? '<div class="cv"><canvas id="c1"></canvas></div>' : empty('No spending in this period', 'Add an expense to see your breakdown.')}</div>
   <div class="card"><div class="rw"><h3>Recent transactions</h3><a href="#/transactions">View All</a></div>${recent.length ? recent.map(row).join('') : empty('No transactions yet', 'Add your first transaction to start tracking your money.', '<button class="btn" data-act="add">Add transaction</button>')}</div></div>
   ${(() => { const u = S.tx.filter((t) => t.recurring && t.nextDate).sort((a, b) => a.nextDate.localeCompare(b.nextDate)).slice(0, 4); return u.length ? `<div class="card"><h3>Upcoming recurring</h3>${u.map((t) => `<button class="tx" data-act="edit" data-id="${t.id}"><i>${ic('repeat')}</i><div><b>${esc(t.title || t.category)}</b><small>Next: ${t.nextDate} · ${t.recurring}</small></div><strong class="${t.type === 'income' ? 'up' : 'dn'}">${t.type === 'income' ? '+' : '-'}${money(t.amount)}</strong></button>`).join('')}</div>` : ''; })()}<div class="g2"><div class="card"><div class="rw"><h3>Budgets</h3><a href="#/budgets">Manage</a></div>${S.bud.length ? S.bud.slice(0, 3).map((b) => { const u = Math.round((spent(b) / b.amount) * 100); return `<div class="rw"><span>${esc(b.category)}</span><small>${u}%</small></div><div class="bar"><i class="${u >= 100 ? 'no' : u >= 80 ? 'wa' : 'ok'}" style="width:${Math.min(u, 100)}%"></i></div>`; }).join('') : empty('No budgets created.', 'Set a limit to control spending.')}</div>
@@ -166,6 +166,7 @@ const fname = (u) => S.fmem.find((m) => m.userId === u)?.name || 'Member';
 const frow = (t) => `<button class="tx" ${t.userId === uid() ? `data-act="editF" data-id="${t.id}"` : 'disabled'}><i class="${t.type}">${ci(t.category)}</i><div><b>${esc(t.note || t.category)}</b><small>${esc(t.category)} · ${t.date} · ${t.userId === uid() ? 'You' : esc(fname(t.userId))}</small></div><strong class="${t.type === 'income' ? 'up' : 'dn'}">${t.type === 'income' ? '+' : '-'}${money(t.amount)}</strong></button>`;
 const famTxModal = (t = {}) => { const ty = t.type || 'expense'; modal(t.id ? 'Edit shared transaction' : 'Add shared transaction', form('famtx', `<input type="hidden" name="id" value="${t.id || ''}"><div class="tabs"><label><input type="radio" name="type" value="income" ${ty === 'income' ? 'checked' : ''}><span>+ Income</span></label><label><input type="radio" name="type" value="expense" ${ty === 'expense' ? 'checked' : ''}><span>− Expense</span></label></div>${inp('Amount', 'amount', t.amount ?? '', 'number', 'required min="0.01" step="0.01" inputmode="decimal"')}${sel('Category', 'category', ty === 'income' ? INC : EXP, t.category)}${inp('Date', 'date', t.date || TODAY(), 'date', 'required')}${inp('Note', 'note', t.note || '')}`, 'Save') + (t.id ? `<button class="btn g w" style="margin-top:8px" data-act="delF" data-id="${t.id}">Delete</button>` : '')); };
 const famPage = () => {
+  if (S.perm.fam) return head('Family', '') + PERM_FAM;
   const F = S.family;
   if (!F) return head('Family', '') + `<div class="g2"><div class="card"><h3>Create a family</h3><p class="mu" style="margin:6px 0 16px">Track household income and spending together with the people you trust.</p>${form('famnew', inp('Family name', 'name', '', 'text', 'required maxlength="40" placeholder="e.g. Hassan Family"'), 'Create family')}</div><div class="card"><h3>Join with a code</h3><p class="mu" style="margin:6px 0 16px">Ask a family member for their 8-character invite code.</p>${form('famjoin', inp('Invite code', 'code', '', 'text', 'required maxlength="8" autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em"'), 'Join family')}</div></div>`;
   const r = mr(0), i = fsum('income', r), e = fsum('expense', r), owner = F.ownerId === uid(), fc = {};
@@ -181,13 +182,15 @@ const famPage = () => {
 <div class="card danger"><h3>${owner ? 'Delete family' : 'Leave family'}</h3><p class="mu" style="margin:6px 0 14px">${owner ? 'Deletes the family and all shared transactions for everyone.' : 'You will no longer see shared transactions. Your personal data is not affected.'}</p><button class="btn g" data-act="${owner ? 'famDel' : 'famLeave'}">${owner ? 'Delete family…' : 'Leave family…'}</button></div>`;
 };
 const LOGO_MARK = '<img class="lg-m" src="img/logo-icon.svg" alt="">', LOGO_FULL = '<img class="lg-f" src="img/logo-full.svg" alt="Money Hisab">';
+const PERM = `<div class="card warnbox"><b>${ic('alert', 18)} Database permission problem</b><p class="mu">Your Firestore rules are missing or outdated, so Money Hisab cannot read or save data. Open <a href="https://console.firebase.google.com/project/${fbConfig.projectId}/firestore/databases/-default-/rules" target="_blank" rel="noopener">Firebase Console → Firestore → Rules</a>, paste the contents of <code>firestore.rules</code> from this project, press <b>Publish</b>, then refresh this page.</p></div>`;
+const PERM_FAM = '<div class="card warnbox"><b>Family needs the latest rules</b><p class="mu">Publish the updated <code>firestore.rules</code> (it adds the families, familyMembers and familyTx collections), then refresh.</p></div>';
 const NAV = [['dashboard', 'Dashboard', 'home'], ['transactions', 'Transactions', 'repeat'], ['income', 'Income', 'down'], ['expenses', 'Expenses', 'up'], ['budgets', 'Budgets', 'target'], ['goals', 'Goals', 'flag'], ['accounts', 'Accounts', 'wallet'], ['family', 'Family', 'users'], ['analytics', 'Analytics', 'chart'], ['calendar', 'Calendar', 'calendar'], ['settings', 'Settings', 'sliders']];
 const route = () => location.hash.replace(/^#\/?/, '');
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'; };
 const shell = (v, body) => {
   const al = insights().filter((x) => x.k === 'warn' || x.k === 'bad').length, bn = (k, l, i) => `<a href="#/${k}" class="${k === v ? 'on' : ''}">${ic(i, 22)}<span>${l}</span></a>`;
   return `<div class="shell"><aside class="side" id="side"><a class="logo" href="#/dashboard" aria-label="Money Hisab">${LOGO_FULL}${LOGO_MARK}</a>${NAV.map(([k, l, i]) => `<a href="#/${k}" class="${k === v ? 'on' : ''}" title="${l}" aria-label="${l}">${ic(i, 20)}<span class="t">${l}</span></a>`).join('')}</aside>
-<main><div class="top"><div class="rw" style="margin:0;flex-wrap:nowrap"><button class="ib menu" data-act="menu" aria-label="Menu">${ic('menu', 20)}</button><div><small class="gr">${greet()}</small><h1>${esc((S.user.displayName || 'there').split(' ')[0])}</h1></div></div><div class="rw" style="margin:0;flex-wrap:nowrap"><label class="gs">${ic('search', 18)}<input data-gs type="search" placeholder="Search transactions" aria-label="Search transactions"></label><button class="ib" data-act="bell" aria-label="Notifications">${ic('bell', 20)}${al ? `<em>${al}</em>` : ''}</button>${avatar()}</div></div>${body}</main>
+<main><div class="top"><div class="rw" style="margin:0;flex-wrap:nowrap"><button class="ib menu" data-act="menu" aria-label="Menu">${ic('menu', 20)}</button><div><small class="gr">${greet()}</small><h1>${esc((S.user.displayName || 'there').split(' ')[0])}</h1></div></div><div class="rw" style="margin:0;flex-wrap:nowrap"><label class="gs">${ic('search', 18)}<input data-gs type="search" placeholder="Search transactions" aria-label="Search transactions"></label><button class="ib" data-act="bell" aria-label="Notifications">${ic('bell', 20)}${al ? `<em>${al}</em>` : ''}</button>${avatar()}</div></div>${S.perm.core ? PERM : ''}${body}</main>
 <button class="fab" data-act="add" aria-label="Add transaction">${ic('plus', 26)}</button>
 <nav class="bn" aria-label="Main">${bn('dashboard', 'Home', 'home')}${bn('transactions', 'Activity', 'repeat')}<button class="plus" data-act="add" aria-label="Add transaction">${ic('plus', 26)}</button>${bn('analytics', 'Analytics', 'chart')}${bn('settings', 'Profile', 'user')}</nav></div>`;
 };
@@ -206,16 +209,24 @@ ${m !== 'forgot' ? `<div class="dv">or continue with</div><button class="btn g w
 };
 const pub = () => { const r = route(); if (['login', 'register', 'forgot'].includes(r)) return authCard(r); return `<div class="pub"><nav aria-label="Main"><b class="brand">${LOGO_MARK} Money Hisab</b><div><button class="btn g s" id="pin" data-act="install" hidden>Install App</button> <a class="btn g s" href="#/login">Sign in</a></div></nav><div class="hr"><div><h1>Keep track of your money.</h1><p>Add your income and expenses, set budgets, save for goals and share household spending with your family.</p><a class="btn" href="#/register">Create account</a> <a class="btn g" href="#/login">Sign in</a></div>${LOGO_FULL}</div><section><h2>What you can do</h2><div class="g4">${FEATS.map(([e, t, s]) => `<div class="card" style="margin:0"><div class="fi">${ic(e, 22)}</div><h3>${t}</h3><p class="mu">${s}</p></div>`).join('')}</div></section><footer class="mu">© ${new Date().getFullYear()} Money Hisab · Track • Plan • Grow</footer></div>`; };
 
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const countUp = () => document.querySelectorAll('[data-n]').forEach((el) => {
+  const to = +el.dataset.n, from = S.cn ?? 0; S.cn = to; if (RM || from === to) return;
+  const t0 = performance.now(), step = (t) => { const p = Math.min(1, (t - t0) / 700); el.textContent = money(from + (to - from) * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+});
+const reveal = () => { const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: 0.12 }); document.querySelectorAll('.pub .card, .pub section h2').forEach((el) => { el.classList.add('rv'); io.observe(el); }); };
+const enter = (k) => { const a = $('#app'); a.classList.toggle('enter', a.dataset.v !== k); a.dataset.v = k; };
 let ready = false;
 function render() {
   CH.splice(0).forEach((c) => c.destroy());
   const app = $('#app');
   if (!ready) return (app.innerHTML = '<div class="boot"><i class="spin"></i></div>');
-  if (!S.user) return (app.innerHTML = pub());
+  if (!S.user) { enter('pub' + route()); app.innerHTML = pub(); return reveal(); }
   if (document.activeElement?.dataset?.f) return;
   const v = VIEWS[route()] ? route() : 'dashboard';
   if (window.Chart) { Chart.defaults.color = css('--mu'); Chart.defaults.borderColor = css('--bd'); }
-  app.innerHTML = shell(v, loaded.tx && loaded.acc && loaded.bud && loaded.goal ? VIEWS[v]() : SKEL); Q.splice(0).forEach((f) => f());
+  enter(v + (loaded.tx && loaded.acc && loaded.bud && loaded.goal ? 1 : 0));
+  app.innerHTML = shell(v, loaded.tx && loaded.acc && loaded.bud && loaded.goal ? VIEWS[v]() : SKEL); Q.splice(0).forEach((f) => f()); countUp();
   if (deferred) $('#inst')?.removeAttribute('hidden');
 }
 const theme = () => { const t = S.set.theme; document.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light') : t; };
@@ -361,8 +372,8 @@ let unsubs = [];
 const loaded = {};
 let finner = [];
 const listen = (id) => {
-  unsubs.forEach((f) => f()); for (const k in loaded) delete loaded[k]; S.recRan = 0; S.logged = 0;
-  unsubs = [['tx', 'transactions'], ['acc', 'accounts'], ['bud', 'budgets'], ['goal', 'goals']].map(([k, c]) => onSnapshot(query(collection(db, c), where('userId', '==', id)), (s) => { S[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })); loaded[k] = 1; render(); if (loaded.tx && loaded.acc && !S.recRan) { S.recRan = 1; runRec(); } }, (e) => { loaded[k] = 1; fail(e); render(); }));
+  unsubs.forEach((f) => f()); for (const k in loaded) delete loaded[k]; S.recRan = 0; S.logged = 0; S.perm = { core: 0, fam: 0 };
+  unsubs = [['tx', 'transactions'], ['acc', 'accounts'], ['bud', 'budgets'], ['goal', 'goals']].map(([k, c]) => onSnapshot(query(collection(db, c), where('userId', '==', id)), (s) => { S[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })); loaded[k] = 1; render(); if (loaded.tx && loaded.acc && !S.recRan) { S.recRan = 1; runRec(); } }, (e) => { loaded[k] = 1; if (e.code === 'permission-denied') S.perm.core = 1; else fail(e); render(); }));
   unsubs.push(onSnapshot(doc(db, 'settings', id), (s) => {
     if (s.exists()) { S.set = { ...S.set, ...s.data(), notif: { ...S.set.notif, ...s.data().notif } }; theme(); render(); }
     if (!S.logged) { S.logged = 1; const ua = navigator.userAgent, dev = (/Android|iPhone|iPad/.test(ua) ? 'Mobile' : 'Desktop') + ' · ' + (/Edg/.test(ua) ? 'Edge' : /Chrome/.test(ua) ? 'Chrome' : /Firefox/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : 'Browser'); setDoc(doc(db, 'settings', id), { logins: [...(s.data()?.logins || []).slice(-9), { t: new Date().toISOString(), d: dev }], userId: id }, { merge: true }).catch(() => {}); }
@@ -372,9 +383,9 @@ const listen = (id) => {
   unsubs.push(onSnapshot(query(collection(db, 'families'), where('members', 'array-contains', id)), (s) => {
     const d = s.docs[0], nf = d ? { id: d.id, ...d.data() } : null, changed = nf?.id !== S.family?.id; S.family = nf;
     if (changed) { finner.forEach((f) => f()); finner = []; S.ftx = []; S.fmem = [];
-      if (nf) finner = [onSnapshot(query(collection(db, 'familyTx'), where('familyId', '==', nf.id)), (t) => { S.ftx = t.docs.map((x) => ({ id: x.id, ...x.data() })); render(); }, fail), onSnapshot(query(collection(db, 'familyMembers'), where('familyId', '==', nf.id)), (m) => { S.fmem = m.docs.map((x) => ({ id: x.id, ...x.data() })); render(); }, fail)]; }
+      if (nf) finner = [onSnapshot(query(collection(db, 'familyTx'), where('familyId', '==', nf.id)), (t) => { S.ftx = t.docs.map((x) => ({ id: x.id, ...x.data() })); render(); }, () => { S.perm.fam = 1; render(); }), onSnapshot(query(collection(db, 'familyMembers'), where('familyId', '==', nf.id)), (m) => { S.fmem = m.docs.map((x) => ({ id: x.id, ...x.data() })); render(); }, () => { S.perm.fam = 1; render(); })]; }
     render();
-  }, fail));
+  }, () => { S.perm.fam = 1; render(); }));
 };
 S.cm = TODAY().slice(0, 7); S.cd = TODAY(); theme();
 onAuthStateChanged(auth, (u) => {
